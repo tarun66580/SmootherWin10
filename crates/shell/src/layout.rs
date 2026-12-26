@@ -22,7 +22,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     let n = st.tasks.len();
     loop {
         let others: f32 = items.iter().filter(|i| i.kind != Island::Apps).map(|i| i.w + GAP).sum();
-        let (least, room) = (10.0 + bar::SLOT, ctx.w - MARGIN * 2.0 - others);
+        let (least, room) = (16.0 + bar::SLOT, ctx.w - MARGIN * 2.0 - others);
         ctx.apps = fit_apps(n, bar::SLOT, least, room);
         if ctx.apps >= n.min(4) && room >= least {
             break;
@@ -157,6 +157,29 @@ mod tests {
             }
             let (first, last) = (v[0].1, v[v.len() - 1].1);
             assert!(first.x >= MARGIN && (first.x - (w - last.right())).abs() <= 1.0, "{first:?} {last:?} on {w}");
+        }
+    }
+    #[test]
+    fn center_dock_resizes_dynamically_without_collisions() {
+        let sh = shared();
+        let make_task = |id: &str| smooth_core::tasks::Task { id: id.into(), windows: vec![1], pinned: true };
+        let mut st_small = screen(0.0, 0.0).1;
+        st_small.tasks = vec![make_task("a"), make_task("b")];
+        let mut st_many = screen(0.0, 0.0).1;
+        st_many.tasks = (0..12).map(|i| make_task(&format!("app{i}"))).collect();
+
+        let (mut ctx_s, mut ctx_m) = (screen(1920.0, 1080.0).0, screen(1920.0, 1080.0).0);
+        let small = islands(&st_small, &sh, &mut ctx_s, None);
+        let many = islands(&st_many, &sh, &mut ctx_m, None);
+
+        let apps_s = small.iter().find(|i| i.0 == Island::Apps).unwrap().1;
+        let apps_m = many.iter().find(|i| i.0 == Island::Apps).unwrap().1;
+        assert!(apps_m.w > apps_s.w);
+        for layout in [&small, &many] {
+            for w in layout.windows(2) {
+                assert!(w[0].1.right() + GAP <= w[1].1.x + 1e-3, "{:?} overlaps {:?}", w[0], w[1]);
+                assert_eq!(w[0].1.h, bar::H);
+            }
         }
     }
     #[test]

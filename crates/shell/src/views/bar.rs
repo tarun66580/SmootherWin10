@@ -415,7 +415,7 @@ pub fn level_color(c: &Palette, level: u8) -> Color {
 
 fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     let c = f.c;
-    f.gap(5.0);
+    f.gap(8.0);
     f.add(SLOT, |ui, r| {
         let a = r.center(36.0, 32.0);
         ui.out.sprites.push(Sprite { key: START.into(), r: a.center(ICON, ICON), draw: Drawn::Mark, magnify: true });
@@ -468,7 +468,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
             ui.spot(r.center(36.0, 32.0), tr("More apps"), 11.0, Act::Toggle(What::Widget(Island::Apps)));
         });
     }
-    f.gap(5.0);
+    f.gap(8.0);
 }
 
 /// What an agent is up to.
