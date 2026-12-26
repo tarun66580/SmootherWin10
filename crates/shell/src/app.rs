@@ -1028,6 +1028,38 @@ impl App {
             Msg::ChosenIcon(id, path) => self.set(move |c| {
                 c.bar.icons.insert(id.clone(), path.clone());
             }),
+            Msg::ImportedStartPins(pins) => {
+                let apps: Vec<(&str, &str)> = self.st.apps.iter().map(|a| (a.id.as_str(), a.target.as_str())).collect();
+                let raw: Vec<String> = pins.iter().map(|p| p.0.clone()).collect();
+                let mended = smooth_core::tasks::mend(&raw, &self.st.shortcuts, &apps);
+                let mut cur = crate::views::start::pinned(&self.st);
+                let before = cur.len();
+                for (orig, target) in pins.into_iter().zip(mended) {
+                    let stem = std::path::Path::new(&orig.0).file_stem().and_then(|s| s.to_str()).unwrap_or("");
+                    let matched = self
+                        .st
+                        .apps
+                        .iter()
+                        .find(|a| {
+                            a.id.eq_ignore_ascii_case(&target)
+                                || a.id.eq_ignore_ascii_case(&orig.0)
+                                || (!orig.1.is_empty() && a.target.eq_ignore_ascii_case(&orig.1))
+                                || (!stem.is_empty() && a.name.eq_ignore_ascii_case(stem))
+                        })
+                        .map(|a| a.id.clone())
+                        .unwrap_or(target);
+                    if !cur.iter().any(|x| x.eq_ignore_ascii_case(&matched)) {
+                        cur.push(matched);
+                    }
+                }
+                let added = cur.len() - before;
+                self.set(|c| c.bar.start_pins = Some(cur));
+                if added > 0 {
+                    self.say(&tr("Imported {} apps").replace("{}", &added.to_string()), "");
+                } else {
+                    self.say(tr("Everything is already pinned"), "");
+                }
+            }
             Msg::Picked(p) => self.picked(p),
         }
     }

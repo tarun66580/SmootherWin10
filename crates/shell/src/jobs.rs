@@ -64,6 +64,7 @@ pub enum Msg {
     Wallpaper(Pixels, Option<Color>, Vec<(isize, Pixels)>),
     Wallpapers(Vec<String>),
     ChosenIcon(String, String),
+    ImportedStartPins(Vec<(String, String)>),
     /// Colour under the pointer while picking; `true` when it was clicked.
     Picked(Option<(Color, i32, i32, bool)>),
 }
@@ -433,5 +434,13 @@ pub fn choose_icon(link: &Link, id: String) {
         if let Some(p) = crate::pick::file() {
             link.send(Msg::ChosenIcon(id, p));
         }
+    });
+}
+
+/// Read Windows Start menu pinned tiles on a background thread.
+pub fn import_start_pins(link: &Link) {
+    let link = link.clone();
+    thread("start-pins", move || {
+        link.send(Msg::ImportedStartPins(os::apps::start_pins()));
     });
 }

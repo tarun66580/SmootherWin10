@@ -388,10 +388,87 @@ fn link_target(lnk: &str) -> Option<String> {
     }
 }
 
-/// App ids pinned to the Windows 10 Start menu (`CloudStore` tile grid).
-pub fn start_pins() -> Vec<String> {
+fn expand_env(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(a) = rest.find('%') {
+        out.push_str(&rest[..a]);
+        let after = &rest[a + 1..];
+        if let Some(b) = after.find('%') {
+            let var = &after[..b];
+            if let Ok(val) = std::env::var(var) {
+                out.push_str(&val);
+            } else {
+                out.push('%');
+                out.push_str(var);
+                out.push('%');
+            }
+            rest = &after[b + 1..];
+        } else {
+            out.push('%');
+            rest = after;
+            break;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+fn xml_attr<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
+    let pat = format!("{name}=\"");
+    let start = tag.find(&pat)? + pat.len();
+    let end = tag[start..].find('"')?;
+    Some(&tag[start..start + end])
+}
+
+/// App ids or `.lnk` paths pinned to the Windows Start menu, in visual grid order.
+pub fn start_pins() -> Vec<(String, String)> {
+    use std::os::windows::process::CommandExt;
+    let tmp = std::env::temp_dir().join(format!("smoother-start-{}.xml", std::process::id()));
+    let cmd = format!("Export-StartLayout -Path '{}'", tmp.display().to_string().replace('\'', "''"));
+    let ok = std::process::Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &cmd])
+        .creation_flags(windows::Win32::System::Threading::CREATE_NO_WINDOW.0)
+        .output()
+        .is_ok_and(|o| o.status.success());
+    let xml = ok.then(|| std::fs::read_to_string(&tmp).ok()).flatten();
+    let _ = std::fs::remove_file(&tmp);
+
+    if let Some(xml) = xml {
+        let mut tiles: Vec<(u32, u32, String, String)> = vec![];
+        let mut rest = xml.as_str();
+        while let Some(at) = rest.find("<start:") {
+            rest = &rest[at..];
+            let Some(end) = rest.find('>') else { break };
+            let tag = &rest[..=end];
+            rest = &rest[end + 1..];
+            let row = xml_attr(tag, "Row").and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
+            let col = xml_attr(tag, "Column").and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
+            if let Some(aumid) = xml_attr(tag, "AppUserModelID") {
+                tiles.push((row, col, aumid.to_string(), String::new()));
+            } else if let Some(lnk) = xml_attr(tag, "DesktopApplicationLinkPath") {
+                let path = expand_env(lnk);
+                let target = link_target(&path).unwrap_or_default();
+                let aumid = unsafe { SHCreateItemFromParsingName::<_, _, IShellItem2>(&HSTRING::from(&path), None).ok().map(|i| prop(&i, &PKEY_AppUserModel_ID)).unwrap_or_default() };
+                let id = if !aumid.is_empty() { aumid } else { path };
+                tiles.push((row, col, id, target));
+            }
+        }
+        tiles.sort_by_key(|t| (t.0, t.1));
+        let mut out: Vec<(String, String)> = vec![];
+        for (_, _, id, target) in tiles {
+            if !id.is_empty() && !out.iter().any(|x| x.0.eq_ignore_ascii_case(&id)) {
+                out.push((id, target));
+            }
+        }
+        if !out.is_empty() {
+            return out;
+        }
+    }
+
+    // Fallback: CloudStore tilegrid (for environments where Export-StartLayout is unavailable).
     const ROOT: &str = r"Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\Cache\DefaultAccount";
-    let mut out = vec![];
+    let mut out: Vec<(String, String)> = vec![];
     for key in reg_keys(HKEY_CURRENT_USER, ROOT) {
         if !key.contains("start.tilegrid") {
             continue;
@@ -405,8 +482,8 @@ pub fn start_pins() -> Vec<String> {
                 rest = &rest[at + prefix.len()..];
                 let end = rest.find(|c: char| !c.is_ascii_graphic()).unwrap_or(rest.len());
                 let id = rest[..end].trim();
-                if id.len() >= 3 && !out.iter().any(|x| x == id) {
-                    out.push(id.to_string());
+                if id.len() >= 3 && !out.iter().any(|x| x.0 == id) {
+                    out.push((id.to_string(), String::new()));
                 }
                 rest = &rest[end..];
             }

@@ -138,29 +138,7 @@ impl App {
                 }
             }
             Act::ImportStartPins => {
-                let mut raw = smooth_platform::apps::start_pins();
-                for (id, _) in smooth_platform::apps::taskbar_pins() {
-                    if !raw.contains(&id) {
-                        raw.push(id);
-                    }
-                }
-                let apps: Vec<(&str, &str)> = self.st.apps.iter().map(|a| (a.id.as_str(), a.target.as_str())).collect();
-                let mended = smooth_core::tasks::mend(&raw, &self.st.shortcuts, &apps);
-                let mut cur = crate::views::start::pinned(&self.st);
-                let before = cur.len();
-                for id in mended {
-                    let matched = self.st.apps.iter().find(|a| a.id.eq_ignore_ascii_case(&id) || (!a.target.is_empty() && a.target.eq_ignore_ascii_case(&id))).map(|a| a.id.clone()).unwrap_or(id);
-                    if !cur.contains(&matched) {
-                        cur.push(matched);
-                    }
-                }
-                let added = cur.len() - before;
-                self.set(|c| c.bar.start_pins = Some(cur));
-                if added > 0 {
-                    self.say(&tr("Imported {} apps").replace("{}", &added.to_string()), "");
-                } else {
-                    self.say(tr("Everything is already pinned"), "");
-                }
+                jobs::import_start_pins(&self.link);
             }
             Act::Uninstall(id) => {
                 self.expect();
