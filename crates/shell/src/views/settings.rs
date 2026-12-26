@@ -270,6 +270,7 @@ fn rows(l: &mut List, p: Page) {
             l.section(tr("Apps"));
             l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);
             l.toggle(tr("Show names while pointing"), "", cfg.bar.labels, |c| c.bar.labels ^= true);
+            l.button(tr("Import pinned apps from Windows"), tr("Adds apps pinned to your Windows taskbar"), tr("Import"), Act::ImportBarPins);
             for id in &cfg.bar.hidden_apps {
                 let k = id.clone();
                 l.button(&st.app_name(id), tr("Hidden from the bar"), tr("Show again"), Act::Set(Rc::new(move |c| c.bar.hidden_apps.retain(|x| *x != k))));
@@ -297,6 +298,7 @@ fn rows(l: &mut List, p: Page) {
             l.section(tr("Start"));
             l.toggle(tr("Show recent files"), "", cfg.search.recent, |c| c.search.recent ^= true);
             l.toggle(tr("Show all apps"), tr("Without them only the pinned ones; search still finds everything"), cfg.search.all_apps, |c| c.search.all_apps ^= true);
+            l.button(tr("Import pinned apps from Windows"), tr("Adds apps pinned to your Windows Start menu and taskbar"), tr("Import"), Act::ImportStartPins);
             l.section(tr("Good to know"));
             l.note(tr("Type a sum to calculate it, “timer 10” to start a timer, “yt”, “gh”, “wiki” or “maps” and a few words to search there."));
         }

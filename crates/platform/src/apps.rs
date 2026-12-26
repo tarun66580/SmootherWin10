@@ -388,6 +388,33 @@ fn link_target(lnk: &str) -> Option<String> {
     }
 }
 
+/// App ids pinned to the Windows 10 Start menu (`CloudStore` tile grid).
+pub fn start_pins() -> Vec<String> {
+    const ROOT: &str = r"Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\Cache\DefaultAccount";
+    let mut out = vec![];
+    for key in reg_keys(HKEY_CURRENT_USER, ROOT) {
+        if !key.contains("start.tilegrid") {
+            continue;
+        }
+        let Some(bytes) = reg_bytes(HKEY_CURRENT_USER, &format!(r"{ROOT}\{key}\Current"), "Data") else { continue };
+        let words: Vec<u16> = bytes.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
+        let text = String::from_utf16_lossy(&words);
+        for prefix in ["P~", "W~"] {
+            let mut rest = text.as_str();
+            while let Some(at) = rest.find(prefix) {
+                rest = &rest[at + prefix.len()..];
+                let end = rest.find(|c: char| !c.is_ascii_graphic()).unwrap_or(rest.len());
+                let id = rest[..end].trim();
+                if id.len() >= 3 && !out.iter().any(|x| x == id) {
+                    out.push(id.to_string());
+                }
+                rest = &rest[end..];
+            }
+        }
+    }
+    out
+}
+
 /// Put a shortcut to a program in a folder.
 pub fn write_link(at: &Path, exe: &str, args: &str, about: &str) -> Result<()> {
     unsafe {
