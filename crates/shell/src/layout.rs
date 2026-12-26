@@ -186,6 +186,16 @@ mod tests {
                 assert_eq!(w[0].1.h, bar::H);
             }
         }
+
+        // Start popup anchors dynamically above the Start button inside the Apps dock.
+        for (st, ctx) in [(&st_small, ctx_s), (&st_many, ctx_m)] {
+            let mut c = ctx;
+            let bar = islands(st, &sh, &mut c, None);
+            let apps = bar.iter().find(|i| i.0 == Island::Apps).unwrap().1;
+            let start_btn = rect(apps.x + 8.0, apps.y, bar::SLOT, apps.h);
+            let pop = above(st, c, start_btn, (600.0, 520.0), 10.0);
+            assert!((pop.cx() - start_btn.cx()).abs() <= 1.0, "pop cx {} != start cx {}", pop.cx(), start_btn.cx());
+        }
     }
     #[test]
     fn panels_and_menus_stay_on_the_screen() {

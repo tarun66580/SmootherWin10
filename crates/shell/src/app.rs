@@ -1390,12 +1390,13 @@ impl App {
         let island = match &what {
             What::Widget(i) => *i,
             What::Weather | What::Quick(_) => Island::Status,
-            What::Windows(_) => Island::Apps,
+            What::Windows(_) | What::Start => Island::Apps,
             _ => Island::Pill,
         };
         let from = from.or_else(|| {
             let s = self.screen(monitor)?;
-            s.island(island).or_else(|| s.island(Island::Pill))
+            let r = s.island(island).or_else(|| s.island(Island::Pill))?;
+            Some(if what == What::Start && island == Island::Apps { rect(r.x + 8.0, r.y, crate::views::bar::SLOT, r.h) } else { r })
         });
         let fresh = self.panel() != Some(&what);
         let was = std::mem::take(&mut self.soft);

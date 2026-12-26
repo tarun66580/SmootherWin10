@@ -47,7 +47,7 @@ pub struct Cargo {
 /// Which island a panel grows out of, if it does.
 pub fn grows_from(w: &What) -> Option<Island> {
     match w {
-        What::Home | What::Start | What::Code | What::Clips | What::Shot | What::Update => Some(Island::Pill),
+        What::Home | What::Code | What::Clips | What::Shot | What::Update => Some(Island::Pill),
         What::Quick(_) => Some(Island::Status),
         _ => None,
     }
@@ -358,14 +358,16 @@ impl Overlay {
         // What floats: at most one popover, one sheet, one menu, one tooltip.
         let floating = |p: &Option<Panel>, sheet: bool| p.clone().filter(|p| grows_from(&p.what).is_none() && in_the_middle(&p.what) == sheet);
         let apps = places.iter().find(|i| i.0 == Island::Apps && st.cfg.bar.magnify).map(|i| i.1);
+        let start_from = places.iter().find(|i| i.0 == Island::Apps).map(|i| rect(i.1.x + 8.0, i.1.y, crate::views::bar::SLOT, i.1.h));
         let rect_of = |p: &Panel| {
             let s = views::size(st, &sh, cx.ctx, &p.what);
+            let from = if p.what == What::Start { start_from.unwrap_or(p.from) } else { p.from };
             match &p.what {
                 w if in_the_middle(w) => layout::middle(cx.ctx, s),
-                What::Menu(_) => layout::at(st, cx.ctx, p.from.x, p.from.y, s),
+                What::Menu(_) => layout::at(st, cx.ctx, from.x, from.y, s),
                 // Magnified apps reach above the bar.
-                What::Tip(_) => layout::above(st, cx.ctx, p.from, s, if apps.is_some_and(|a| a.contains(p.from.cx(), p.from.cy())) { 19.0 } else { 9.0 }),
-                _ => layout::above(st, cx.ctx, p.from, s, 10.0),
+                What::Tip(_) => layout::above(st, cx.ctx, from, s, if apps.is_some_and(|a| a.contains(from.cx(), from.cy())) { 19.0 } else { 9.0 }),
+                _ => layout::above(st, cx.ctx, from, s, 10.0),
             }
         };
         let slots = [(&mut self.pop, floating(&panel, false), edge), (&mut self.sheet, floating(&panel, true), (0.5, 0.5)), (&mut self.menu, menu, (0.0, 0.0)), (&mut self.tip, tip, edge)];
@@ -382,6 +384,10 @@ impl Overlay {
                     self.panels.Children()?.InsertAtTop(&s.glass.root)?;
                     let at = match &p.what {
                         What::Menu(_) => (p.from.x, p.from.y),
+                        What::Start => {
+                            let from = start_from.unwrap_or(p.from);
+                            (from.cx(), if bottom { r.bottom() } else { r.y })
+                        }
                         _ if anchor == (0.5, 0.5) => (r.cx(), r.cy()),
                         _ => (p.from.cx(), if bottom { r.bottom() } else { r.y }),
                     };
