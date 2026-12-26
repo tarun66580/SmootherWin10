@@ -590,13 +590,16 @@ impl App {
             }
             return;
         }
-        let _ = self.screens[n].with(&self.st, self.motion, slot, |cx, s| {
-            let what = s.what.clone();
-            s.page.scroll(cx, &what, -delta as f32 / 120.0 * NOTCH)
-        });
-        self.hover = None;
-        self.point(n, Some((x, y)));
-        self.point_clip();
+        let scrolled = self.screens[n]
+            .with(&self.st, self.motion, slot, |cx, s| {
+                let what = s.what.clone();
+                s.page.scroll(cx, &what, -delta as f32 / 120.0 * NOTCH)
+            })
+            .and_then(|r| r.ok())
+            .unwrap_or(false);
+        if scrolled {
+            self.point_clip();
+        }
     }
     /// Louder or quieter, and show how much.
     pub fn volume(&mut self, steps: i32) {

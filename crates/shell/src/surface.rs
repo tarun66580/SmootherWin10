@@ -87,7 +87,7 @@ impl Body {
         let to = (((self.scroll + self.area.h + TILE * 0.5) / TILE).floor() as i32).clamp(0, last);
         let kids = self.scroller.Children()?;
         self.strips.retain(|i, l| {
-            let keep = (from - !again as i32..=to + !again as i32).contains(i);
+            let keep = (from - if again { 0 } else { 3 }..=to + if again { 0 } else { 3 }).contains(i);
             if !keep {
                 let _ = kids.Remove(&l.visual);
             }
@@ -179,11 +179,16 @@ impl Body {
     }
     fn go(&mut self, cx: &Cx, w: &What, to: f32, spring: Option<Spring>) -> Result<()> {
         let to = to.clamp(0.0, self.limit());
-        if to == self.scroll {
+        if (to - self.scroll).abs() < 0.1 {
             return Ok(());
         }
         self.scroll = to;
-        self.paint(cx, w, false)?;
+        let last = ((self.total / TILE).ceil() as i32 - 1).max(0);
+        let from = (((self.scroll - TILE * 0.5) / TILE).floor() as i32).clamp(0, last);
+        let end = (((self.scroll + self.area.h + TILE * 0.5) / TILE).floor() as i32).clamp(0, last);
+        if (from..=end).any(|i| !self.strips.contains_key(&i)) {
+            self.paint(cx, w, false)?;
+        }
         glide(&self.scroller, 0.0, -(to * cx.scale).round(), spring)?;
         // Show for a moment where we are.
         self.mark(cx.scale, spring)?;
@@ -709,7 +714,7 @@ impl Page {
     }
     /// Returns whether there was anything to scroll. The pointer may be anywhere on the page.
     pub fn scroll(&mut self, cx: &Cx, w: &What, by: f32) -> Result<bool> {
-        let spring = cx.motion.follow().map(|s| Spring::new(s.omega, 1.0));
+        let spring = (by.abs() >= 48.0).then(|| cx.motion.follow().map(|s| Spring::new(s.omega, 1.0))).flatten();
         match self.body.as_mut().filter(|b| b.limit() > 0.0) {
             Some(b) => b.go(cx, w, b.scroll + by, spring).map(|_| true),
             None => Ok(false),

@@ -198,6 +198,7 @@ pub struct App {
     /// Bring what is selected into view after the next painting.
     pub reveal: bool,
     apps_at: Option<Instant>,
+    recent_at: Option<Instant>,
     /// About updates, from one run to the next.
     memory: Memory,
     /// The pins the order of the apps was made for.
@@ -286,6 +287,7 @@ impl App {
             taking: None,
             reveal: false,
             apps_at: None,
+            recent_at: None,
             memory: store::load(&crate::update::memory_file()),
             pins_were: vec![],
             quit: false,
@@ -293,14 +295,33 @@ impl App {
         a.tidy();
         a.look();
         a.windows();
+        a.refresh_apps();
+        a.wallpaper();
+        a.power();
+        // Let background wallpaper/stats/sound settle briefly before showing the bar so the first frame is stable.
+        let need_wall = a.effective_glass() == Glass::Wallpaper;
+        let deadline = Instant::now() + Duration::from_millis(180);
+        let mut got_wall = !need_wall;
+        while Instant::now() < deadline && (!got_wall || a.st.stats.mem_total == 0) {
+            let wait = deadline.saturating_duration_since(Instant::now()).min(Duration::from_millis(20));
+            match a.rx.recv_timeout(wait) {
+                Ok(m) => {
+                    if matches!(m, Msg::Wallpaper(..)) {
+                        got_wall = true;
+                    }
+                    a.message(m);
+                }
+                Err(_) => break,
+            }
+        }
+        while let Ok(m) = a.rx.try_recv() {
+            a.message(m);
+        }
         a.build()?;
         a.take_over();
         // Everything else arrives while the bar is already there.
         wins::watch(a.link.post(Msg::Windows));
         os::privacy::watch(a.link.post(Msg::InUse));
-        a.refresh_apps();
-        a.wallpaper();
-        a.power();
         let now = Instant::now();
         for t in [Tick::Minute, Tick::Weather, Tick::Calendars, Tick::Github, Tick::Limits, Tick::Agents, Tick::Look] {
             a.at(t, now);
@@ -878,9 +899,9 @@ impl App {
             Msg::Dragged => self.drag_on(),
             Msg::Taken(yes) => self.taken(yes),
             Msg::Icon(k, p) => {
-                // Whatever is still in use will be asked for again.
-                if st.icons.borrow().len() > 500 {
-                    st.icons.borrow_mut().retain(|k, _| k.starts_with("tray:"));
+                // Keep app/tray icons cached; only evict transient previews/faces when cache grows large.
+                if st.icons.borrow().len() > 2000 {
+                    st.icons.borrow_mut().retain(|k, _| !k.starts_with("preview:") && !k.starts_with("big:") && !k.starts_with("face:"));
                 }
                 st.icons.borrow_mut().insert(k, p.map(|p| Bitmap::new(p.w, p.h, p.bgra)));
                 self.dirty |= topic::ICONS;
@@ -889,6 +910,11 @@ impl App {
                 st.apps = v;
                 self.mend_pins();
                 self.windows();
+                // Pre-warm pinned and top Start app icons in the background so the drawer opens without stutter.
+                for id in crate::views::start::pinned(&self.st).into_iter().chain(self.st.apps.iter().take(18).map(|a| a.id.clone())) {
+                    let key = self.st.cfg.bar.icons.get(&id).unwrap_or(&id);
+                    let _ = self.st.icon(key);
+                }
                 self.dirty |= topic::APPS | topic::SEARCH;
             }
             Msg::Uninstalled(_, name, Err(e)) => self.say(&format!("{}: {name}", tr("That did not work")), &e),
@@ -1055,8 +1081,11 @@ impl App {
         self.dirty = topic::ALL;
     }
     pub fn wallpaper(&self) {
-        let v = if self.effective_glass() == Glass::Wallpaper { self.screens.iter().map(|s| (s.m.id, s.m.x, s.m.y, s.m.w, s.m.h)).collect() } else { vec![] };
-        let main = self.screens.first().map_or((0, 0), |s| (s.m.x + s.m.w / 2, s.m.y + s.m.h / 2));
+        let mons = self.monitors();
+        let rects: Vec<_> =
+            if self.screens.is_empty() { mons.iter().map(|m| (m.id, m.x, m.y, m.w, m.h)).collect() } else { self.screens.iter().map(|s| (s.m.id, s.m.x, s.m.y, s.m.w, s.m.h)).collect() };
+        let v = if self.effective_glass() == Glass::Wallpaper { rects } else { vec![] };
+        let main = mons.first().map_or((0, 0), |m| (m.x + m.w / 2, m.y + m.h / 2));
         jobs::wallpaper(&self.link, main, v);
     }
 
@@ -1439,7 +1468,8 @@ impl App {
                 (self.st.results, self.st.selected) = (vec![], 0);
                 self.set_field(Some(Field::Search));
                 self.refresh_apps();
-                if self.st.cfg.search.recent {
+                if self.st.cfg.search.recent && self.recent_at.is_none_or(|t| t.elapsed().as_secs() > 30) {
+                    self.recent_at = Some(Instant::now());
                     jobs::recent(&self.link);
                 }
             }
