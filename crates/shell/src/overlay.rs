@@ -47,8 +47,7 @@ pub struct Cargo {
 /// Which island a panel grows out of, if it does.
 pub fn grows_from(w: &What) -> Option<Island> {
     match w {
-        What::Home | What::Code | What::Clips | What::Shot | What::Update => Some(Island::Pill),
-        What::Quick(_) => Some(Island::Status),
+        What::Code | What::Shot | What::Update => Some(Island::Pill),
         _ => None,
     }
 }
@@ -359,9 +358,28 @@ impl Overlay {
         let floating = |p: &Option<Panel>, sheet: bool| p.clone().filter(|p| grows_from(&p.what).is_none() && in_the_middle(&p.what) == sheet);
         let apps = places.iter().find(|i| i.0 == Island::Apps && st.cfg.bar.magnify).map(|i| i.1);
         let start_from = places.iter().find(|i| i.0 == Island::Apps).map(|i| rect(i.1.x + 8.0, i.1.y, crate::views::bar::SLOT, i.1.h));
+        let status_place = places.iter().find(|i| i.0 == Island::Status).map(|i| i.1);
+        let status_spot = |w: &What| -> Option<Rect> {
+            let sr = status_place?;
+            let surf = self.bar.iter().find(|b| b.0 == Island::Status).map(|b| &b.1)?;
+            let spot = surf.page.out.spots.iter().find(|s| match (&s.act, w) {
+                (Act::Toggle(x), y) | (Act::Open(x), y) => x == y,
+                (Act::HomeTab(t), What::Home) => *t == st.tab,
+                _ => false,
+            })?;
+            Some(rect(sr.x + spot.r.x, sr.y + spot.r.y, spot.r.w, spot.r.h))
+        };
+        let live_from = |p: &Panel| -> Rect {
+            match &p.what {
+                What::Start => start_from.unwrap_or(p.from),
+                What::Widget(i) => places.iter().find(|x| x.0 == *i).map(|x| x.1).unwrap_or(p.from),
+                What::Weather | What::Quick(_) | What::Home => status_spot(&p.what).unwrap_or(p.from),
+                _ => p.from,
+            }
+        };
         let rect_of = |p: &Panel| {
             let s = views::size(st, &sh, cx.ctx, &p.what);
-            let from = if p.what == What::Start { start_from.unwrap_or(p.from) } else { p.from };
+            let from = live_from(p);
             match &p.what {
                 w if in_the_middle(w) => layout::middle(cx.ctx, s),
                 What::Menu(_) => layout::at(st, cx.ctx, from.x, from.y, s),
@@ -384,12 +402,11 @@ impl Overlay {
                     self.panels.Children()?.InsertAtTop(&s.glass.root)?;
                     let at = match &p.what {
                         What::Menu(_) => (p.from.x, p.from.y),
-                        What::Start => {
-                            let from = start_from.unwrap_or(p.from);
+                        _ if anchor == (0.5, 0.5) => (r.cx(), r.cy()),
+                        _ => {
+                            let from = live_from(&p);
                             (from.cx(), if bottom { r.bottom() } else { r.y })
                         }
-                        _ if anchor == (0.5, 0.5) => (r.cx(), r.cy()),
-                        _ => (p.from.cx(), if bottom { r.bottom() } else { r.y }),
                     };
                     let time = if p.what == What::Switcher { motion.popover().mul_f32(0.6) } else { motion.popover() };
                     s.glass.pop_in((at.0 * self.scale, at.1 * self.scale), time)?;

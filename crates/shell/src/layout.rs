@@ -18,11 +18,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     let order = &st.cfg.bar.order;
     let mid = order.iter().position(|i| *i == Island::Pill).unwrap_or(0);
     let pill_idle = st.pill() == crate::state::Pill::Idle && grown.as_ref().is_none_or(|g| g.0 != Island::Pill);
-    let mut items: Vec<_> = order
-        .iter()
-        .filter(|i| !(**i == Island::Pill && pill_idle))
-        .map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { bar::size(st, sh, *ctx, *i).0 } })
-        .collect();
+    let mut items: Vec<_> = order.iter().filter(|i| !(**i == Island::Pill && pill_idle)).map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { bar::size(st, sh, *ctx, *i).0 } }).collect();
     // The apps take what the others leave.
     let n = st.tasks.len();
     loop {

@@ -144,6 +144,7 @@ pub enum Act {
     None,
     Open(What),
     Toggle(What),
+    HomeTab(Tab),
     Close,
     App(String),
     MoveApp(String, i8),

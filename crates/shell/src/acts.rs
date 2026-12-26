@@ -42,15 +42,25 @@ impl App {
             // It must not take the keyboard from whatever the screenshot is for.
             Act::Open(What::Shot) => self.open_soft(What::Shot, at.monitor, at.from),
             Act::Open(w) => {
-                let from = matches!(w, What::Windows(_) | What::Start).then_some(at.from);
+                let from = (at.from.w > 0.0 && at.from.h > 0.0).then_some(at.from);
                 self.open(w, Some(at.monitor), from)
             }
             Act::Toggle(w) => {
                 if self.is_open(&w, at.monitor) && !self.soft {
                     self.close(true)
                 } else {
-                    let from = matches!(w, What::Widget(smooth_core::config::Island::Apps) | What::Start).then_some(at.from);
+                    let from = (at.from.w > 0.0 && at.from.h > 0.0).then_some(at.from);
                     self.open(w, Some(at.monitor), from)
+                }
+            }
+            Act::HomeTab(tab) => {
+                if self.is_open(&What::Home, at.monitor) && self.st.tab == tab && !self.soft {
+                    self.close(true)
+                } else {
+                    self.st.tab = tab;
+                    self.dirty |= topic::VIEW;
+                    let from = (at.from.w > 0.0 && at.from.h > 0.0).then_some(at.from);
+                    self.open(What::Home, Some(at.monitor), from)
                 }
             }
             Act::Close => self.close(true),
