@@ -53,7 +53,10 @@ Each shortcut can be handed back to Windows in *Settings → Shortcuts*.
 
 ## Installation &amp; CLI
 
-Download or build `SmootherWin10.exe`:
+Download the latest release directly:
+- **[Download `SmootherWin10.exe` (Latest Release)](https://github.com/tarun66580/SmootherWin10/releases/latest/download/SmootherWin10.exe)** · [All Releases](https://github.com/tarun66580/SmootherWin10/releases)
+
+Then run:
 
 ```powershell
 SmootherWin10.exe --try        # Run beside the Windows taskbar (safe test mode)
