@@ -4,12 +4,11 @@ use crate::ui::Ctx;
 use crate::views::bar;
 use smooth_compose::painter::Shared;
 use smooth_core::config::{Edge, Island};
-use smooth_core::layout::{fit_apps, grow, row, Item, Placed};
+use smooth_core::layout::{fit_apps, grow, Item, Placed};
 use smooth_core::{rect, Rect};
-use std::cmp::Ordering;
 
-pub const GAP: f32 = 8.0;
-pub const MARGIN: f32 = 8.0;
+pub const GAP: f32 = 11.0;
+pub const MARGIN: f32 = 18.0;
 /// The strip kept free for the bar.
 pub const STRIP: f32 = bar::PILL_H + MARGIN * 2.0 - 4.0;
 
@@ -36,14 +35,48 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     for i in items.iter_mut().filter(|i| i.kind == Island::Apps) {
         i.w = bar::size(st, sh, *ctx, Island::Apps).0;
     }
-    let mut placed = row(&items, ctx.w, GAP);
+
+    // 3-zone layout: left stats/widgets, centered apps dock, right status/tray.
+    let mut left_items = vec![];
+    let mut center_item = None;
+    let mut right_items = vec![];
+    for it in &items {
+        match it.kind {
+            Island::Apps => center_item = Some(*it),
+            Island::Status => right_items.push(*it),
+            _ => left_items.push(*it),
+        }
+    }
+
+    let mut placed = Vec::with_capacity(items.len());
+    let mut left_end = MARGIN;
+    for it in &left_items {
+        placed.push(Placed { kind: it.kind, x: left_end.round(), w: it.w });
+        left_end += it.w + GAP;
+    }
+
+    let right_total = right_items.iter().map(|i| i.w + GAP).sum::<f32>() - if right_items.is_empty() { 0.0 } else { GAP };
+    let mut right_x = (ctx.w - MARGIN - right_total).round();
+    let right_start = right_x;
+
+    if let Some(app) = center_item {
+        let min_x = if left_items.is_empty() { MARGIN } else { left_end };
+        let max_x = if right_items.is_empty() { ctx.w - MARGIN - app.w } else { right_start - GAP - app.w };
+        let cx = ((ctx.w - app.w) / 2.0).round().clamp(min_x, max_x.max(min_x));
+        placed.push(Placed { kind: app.kind, x: cx, w: app.w });
+    }
+
+    for it in &right_items {
+        placed.push(Placed { kind: it.kind, x: right_x.round(), w: it.w });
+        right_x += it.w + GAP;
+    }
+
     if let Some((i, s)) = grown {
-        // A panel stays over its island, and one from the side opens away from the pill.
-        let at = order.iter().position(|o| *o == i).unwrap_or(mid);
-        let hold = match at.cmp(&mid) {
-            Ordering::Less => 1.0,
-            Ordering::Equal => 0.5,
-            Ordering::Greater => 0.0,
+        // A panel stays over its island, and one from the side opens away from the screen edge.
+        let hold = match i {
+            Island::Status => 1.0,
+            Island::Apps => 0.5,
+            _ => 0.0,
         };
         placed = grow(&placed, i, s.0, hold, ctx.w, GAP, MARGIN);
     }
