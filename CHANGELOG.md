@@ -3,6 +3,12 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.4.3
+
+### Fixed
+
+- Statically linked the MSVC C runtime (`+crt-static`) so `SmootherWin10.exe` runs on fresh Windows 10 and 11 PCs without requiring the Visual C++ Redistributable (`VCRUNTIME140.dll`).
+
 ## 0.4.2
 
 ### New
