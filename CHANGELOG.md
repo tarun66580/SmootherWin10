@@ -3,6 +3,23 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.4.2
+
+### New
+
+- **Windows 10 Support:** Automatic `Segoe MDL2 Assets` and `Segoe UI` fallback, inked bounding-box icon centering, and blurred-wallpaper glass on Windows 10.
+- **3-Zone Floating Bar:** Left system stats cluster, dynamically sized center app dock, and right system tray with a dedicated **Notification Bell**, **Battery/Power** popup, **Wi-Fi**, **Volume**, and **Calendar/To-do**.
+- **Import Pinned Apps from Windows:** One-click import for Windows taskbar pins (*Settings → Bar*) and Windows 10 Start menu tiles (*Settings → Start and search*).
+- **Bar Reordering & Lock:** Arrow reorder buttons + Reset in *Settings → Bar*, right-click **Move left / Move right** on dock apps, and **Lock bar order**.
+- **100% Offline:** All outbound network services and background telemetry/update checks are disabled.
+
+### Fixed
+
+- System-wide popup anchoring and animation origin tied directly to each trigger button.
+- Faster cold-start stability, pre-warmed app drawer icons, and smoother scrolling.
+- Instant Wi-Fi popup with pre-warmed cached networks and async background scan.
+- Faster dock hover previews (`150 ms`) with immediate DWM thumbnail registration.
+
 ## 0.4.1
 
 ### Fixed
