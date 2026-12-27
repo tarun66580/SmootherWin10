@@ -211,7 +211,14 @@ fn main(ui: &mut Ui, mut a: Rect) {
 fn wifi(ui: &mut Ui, mut a: Rect) {
     let st = ui.st;
     let on = st.net.wifi.unwrap_or(false);
+    let header = a;
     head(ui, &mut a, "Wi-Fi", st.net.wifi.map(|on| (on, Act::Wifi(!on))));
+    if on && st.net.scanning && !st.net.networks.is_empty() {
+        let label = tr("Scanning…");
+        let w = ui.p.measure(label, 11.5, 400) + 6.0;
+        let r = rect(header.right() - 56.0 - w, header.y, w, 36.0);
+        ui.right(label, r, 11.5, 400, ui.c.dim);
+    }
     let foot = a.cut_bottom(36.0);
     ui.button(foot, None, tr("Network settings"), Kind::Normal, Act::Url("ms-settings:network-wifi".into()));
     a.cut_bottom(10.0);

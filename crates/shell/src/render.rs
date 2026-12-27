@@ -547,6 +547,7 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         bluetooth: Some(true),
         networks: vec![wifi("Lighthouse", 90, true, true, true), wifi("Harbour Guest", 70, false, false, false), wifi("Library", 40, true, false, false)],
         blocked: false,
+        scanning: false,
         failed: Some("Harbour Guest".into()),
         devices: vec![bt("Headphones", true, Some(80)), bt("Keyboard", false, None)],
     };

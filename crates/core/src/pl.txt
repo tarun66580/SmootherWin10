@@ -502,3 +502,4 @@ Imported {} apps = Zaimportowano {} aplikacji
 Everything is already pinned = Wszystko jest już przypięte
 Fully charged = W pełni naładowana
 Battery saver = Oszczędzanie baterii
+Scanning… = Skanowanie…

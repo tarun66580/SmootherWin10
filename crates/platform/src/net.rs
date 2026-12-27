@@ -41,6 +41,7 @@ pub struct Net {
     pub networks: Vec<Wifi>,
     /// Windows wants the location permission before it lists networks.
     pub blocked: bool,
+    pub scanning: bool,
     /// The network that could not be joined last time.
     pub failed: Option<String>,
     pub devices: Vec<Bluetooth>,
@@ -50,6 +51,7 @@ pub enum Cmd {
     Refresh,
     /// Look around for networks and devices.
     Scan,
+    ScanDone,
     WifiPower(bool),
     BluetoothPower(bool),
     Connect(String, Option<String>),
@@ -262,6 +264,7 @@ pub fn start(post: Post<Net>) -> Sender<Cmd> {
         let mut net = Net::default();
         let mut last = None;
         let mut cmd = Cmd::Refresh;
+        later(&own, 600, Cmd::Scan);
         loop {
             let scan = matches!(cmd, Cmd::Scan);
             match cmd {
@@ -294,19 +297,35 @@ pub fn start(post: Post<Net>) -> Sender<Cmd> {
                         WlanDisconnect(w.handle, &w.interface, None);
                     }
                 },
+                Cmd::ScanDone => {
+                    net.scanning = false;
+                }
                 _ => {}
             }
             status(&mut net);
             let on = |k| radio(k).map(|r| r.State().is_ok_and(|s| s == RadioState::On));
             (net.wifi, net.bluetooth) = (on(RadioKind::WiFi), on(RadioKind::Bluetooth));
-            if scan {
+            if net.wifi == Some(true) {
                 if let Some(w) = Wlan::open() {
-                    unsafe { WlanScan(w.handle, &w.interface, None, None, None) };
                     match w.list() {
                         Ok(l) => (net.networks, net.blocked) = (l, false),
                         Err(e) => net.blocked = e == ERROR_ACCESS_DENIED.0,
                     }
+                    if scan {
+                        net.scanning = true;
+                        if last.as_ref() != Some(&net) {
+                            last = Some(net.clone());
+                            post(net.clone());
+                        }
+                        unsafe { WlanScan(w.handle, &w.interface, None, None, None) };
+                        later(&own, 1800, Cmd::ScanDone);
+                    }
                 }
+            } else {
+                net.networks.clear();
+                net.scanning = false;
+            }
+            if scan {
                 net.devices = if net.bluetooth == Some(true) { paired() } else { vec![] };
             }
             if last.as_ref() != Some(&net) {
