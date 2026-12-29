@@ -86,7 +86,7 @@ const GIVE_BACK: u32 = 3;
 /// How long a login code is offered.
 const CODE: Duration = Duration::from_secs(45);
 /// How often to look for a new version, in milliseconds.
-const LOOK: u64 = 6 * 60 * 60_000;
+const LOOK: u64 = 30 * 60_000;
 
 /// What must be written to disk.
 #[derive(Default)]

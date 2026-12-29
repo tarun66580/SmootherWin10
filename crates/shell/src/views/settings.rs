@@ -426,9 +426,25 @@ fn rows(l: &mut List, p: Page) {
             l.button(tr("Your data"), "", tr("Open folder"), Act::Url(smooth_platform::util::data_dir().to_string_lossy().into_owned()));
         }
         Page::About => {
+            l.section(tr("Update app"));
+            l.toggle(tr("Notify on new GitHub releases"), tr("Automatically checks GitHub for new versions and sends a notification"), cfg.general.updates, |c| c.general.updates ^= true);
+            if let Some(r) = st.update.newer() {
+                l.button(&tr("Version {} is available").replace("{}", &r.version.to_string()), tr("Click to view release notes and update"), tr("Update now"), Act::Open(What::Update));
+            } else if st.update.stage == Stage::Looking {
+                let sub = format!("{} {}", tr("Current version:"), Version::own());
+                let _ = l.row(tr("Checking GitHub for updates…"), &sub, 0.0);
+            } else if let Stage::Failed(e) = &st.update.stage {
+                l.button(tr("Could not check for updates"), e, tr("Check again"), Act::LookForUpdate);
+            } else {
+                let mut sub = format!("{} {}", tr("Current version:"), Version::own());
+                if st.update.looked.is_some() {
+                    sub = format!("{sub} — {}", tr("Up to date"));
+                }
+                l.button(tr("Check for updates"), &sub, tr("Check now"), Act::LookForUpdate);
+            }
             l.section(smooth_core::APP);
             let title = format!("{} {}", tr("Version"), Version::own());
-            let _ = l.row(&title, tr("Offline build — no data leaves this device"), 0.0);
+            let _ = l.row(&title, tr("GitHub releases only — no telemetry or tracking leaves this device"), 0.0);
             l.note(tr("Free software under the GPL 3.0 licence. Modified for Windows 10 & 11 by tarun66580."));
             l.button(tr("Quit"), tr("The Windows taskbar comes back at once"), tr("Quit"), Act::Quit);
         }

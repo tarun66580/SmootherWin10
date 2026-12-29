@@ -503,3 +503,17 @@ Everything is already pinned = Wszystko jest już przypięte
 Fully charged = W pełni naładowana
 Battery saver = Oszczędzanie baterii
 Scanning… = Skanowanie…
+
+Update app = Aktualizacja aplikacji
+Notify on new GitHub releases = Powiadamiaj o nowych wydaniach na GitHubie
+Automatically checks GitHub for new versions and sends a notification = Automatycznie sprawdza nowe wersje na GitHubie i wysyła powiadomienie
+Version {} is available = Dostępna jest wersja {}
+Click to view release notes and update = Kliknij, aby zobaczyć listę zmian i zaktualizować
+Checking GitHub for updates… = Sprawdzanie aktualizacji na GitHubie…
+Current version: = Obecna wersja:
+Could not check for updates = Nie udało się sprawdzić aktualizacji
+Check again = Sprawdź ponownie
+Up to date = Aktualna
+Check for updates = Sprawdź aktualizacje
+Check now = Sprawdź teraz
+GitHub releases only — no telemetry or tracking leaves this device = Tylko wydania z GitHuba — żadna telemetria ani śledzenie nie opuszcza urządzenia

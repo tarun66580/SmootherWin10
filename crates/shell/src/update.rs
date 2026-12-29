@@ -52,12 +52,26 @@ fn gh(args: &[&str]) -> Option<Vec<u8>> {
 }
 
 pub fn look(link: &Link) {
-    link.send(Msg::Release(Answer::Nothing));
+    let link = link.clone();
+    std::thread::spawn(move || {
+        let path = format!("repos/{}/releases/latest", release::REPO);
+        let url = format!("https://api.github.com/{path}");
+        let answer = match web::get(&url) {
+            Ok(json) => release::read(&json).map_or(Answer::Nothing, Answer::Newest),
+            Err(e) if web::missing(&e) => gh(&[&path]).and_then(|b| String::from_utf8(b).ok()).and_then(|json| release::read(&json)).map_or(Answer::Nothing, Answer::Newest),
+            Err(_) => Answer::Silence,
+        };
+        link.send(Msg::Release(answer));
+    });
 }
 
-/// Offline mode: remote updates are disabled.
-pub fn fetch(link: &Link, _r: Release, _trial: bool) {
-    link.send(Msg::Updated(Err("Offline mode".into())));
+/// Download the new release, verify its SHA-256 and `--version`, and swap it in.
+pub fn fetch(link: &Link, r: Release, trial: bool) {
+    let link = link.clone();
+    std::thread::spawn(move || {
+        let res = bytes(&link, &r).and_then(|b| replace(&exe(), &b, &r, trial));
+        link.send(Msg::Updated(res));
+    });
 }
 fn bytes(link: &Link, r: &Release) -> Result<Vec<u8>, String> {
     let mut told = 0;
