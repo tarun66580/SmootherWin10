@@ -3,6 +3,16 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.4.4
+
+### New
+
+- **Update App & GitHub Release Notifications:** Added an **Update app** section in *Settings → About* with an automatic GitHub release notification toggle, current version status, and manual **Check now** / **Update now** controls. When a new release is published on GitHub, SmootherWin10 notifies you automatically and supports verified in-app updates.
+
+### Fixed
+
+- **Windows Logon Autostart Reliability:** Explicitly registers `StartupApproved\Run`, cleans up stale legacy `Run` keys, and waits briefly for `Explorer.exe` / DWM initialization at Windows logon so SmootherWin10 starts reliably after system restart.
+
 ## 0.4.3
 
 ### Fixed
