@@ -218,7 +218,19 @@ impl App {
         win::register()?;
         let host = win::host()?;
         let (link, rx) = Link::new(host);
-        let gfx = Gfx::new()?;
+        let gfx = {
+            let mut tries = 0;
+            loop {
+                match Gfx::new() {
+                    Ok(g) => break g,
+                    Err(_) if tries < 10 => {
+                        tries += 1;
+                        std::thread::sleep(Duration::from_millis(250));
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
+        };
         gfx.shared.set_family(&cfg.look.font);
         let mut st = State::new(cfg, look);
         st.user = util::user_name();
@@ -317,7 +329,15 @@ impl App {
         while let Ok(m) = a.rx.try_recv() {
             a.message(m);
         }
-        a.build()?;
+        for attempt in 0..10 {
+            match a.build() {
+                Ok(()) if !a.screens.is_empty() => break,
+                Ok(()) if attempt < 9 => std::thread::sleep(Duration::from_millis(250)),
+                Ok(()) => break,
+                Err(_) if attempt < 9 => std::thread::sleep(Duration::from_millis(250)),
+                Err(e) => return Err(e),
+            }
+        }
         a.take_over();
         // Everything else arrives while the bar is already there.
         wins::watch(a.link.post(Msg::Windows));
@@ -1200,6 +1220,11 @@ impl App {
             keys::stop();
         }
         if on && g.replace_taskbar {
+            // At Windows logon, Explorer may create its taskbar a moment after Run entries start.
+            let wait_until = Instant::now() + Duration::from_secs(4);
+            while taskbar::explorer_bars().is_empty() && Instant::now() < wait_until {
+                std::thread::sleep(Duration::from_millis(100));
+            }
             taskbar::hide();
             self.after(Tick::Cover, 500);
             // Better before there is a tray host of ours in between, but not at any price.

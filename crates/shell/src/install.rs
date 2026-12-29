@@ -36,10 +36,12 @@ pub fn autostart() -> bool {
     !off && util::reg_text(HKEY_CURRENT_USER, RUN, APP).is_some()
 }
 pub fn set_autostart(on: bool) -> Done {
-    util::reg_delete(HKEY_CURRENT_USER, APPROVED, APP);
     if on {
-        util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &format!("\"{}\"", exe().display()))
+        util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &format!("\"{}\"", exe().display()))?;
+        let _ = util::reg_set_bytes(HKEY_CURRENT_USER, APPROVED, APP, &[2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        Ok(())
     } else {
+        util::reg_delete(HKEY_CURRENT_USER, APPROVED, APP);
         util::reg_delete(HKEY_CURRENT_USER, RUN, APP);
         Ok(())
     }
@@ -99,8 +101,9 @@ pub fn install() -> Done {
     }
     if from != to {
         // From now on Windows starts the installed copy, not the downloaded one.
-        if util::reg_text(HKEY_CURRENT_USER, RUN, APP).is_some() {
+        if util::reg_text(HKEY_CURRENT_USER, RUN, APP).is_some() || util::reg_bytes(HKEY_CURRENT_USER, APPROVED, APP).is_none() {
             util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &format!("\"{path}\""))?;
+            let _ = util::reg_set_bytes(HKEY_CURRENT_USER, APPROVED, APP, &[2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
         }
         Command::new(&to).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(CREATE_NEW_PROCESS_GROUP.0 | DETACHED_PROCESS.0).spawn().map_err(wrong)?;
     }
