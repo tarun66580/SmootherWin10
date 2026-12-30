@@ -373,7 +373,7 @@ impl Overlay {
             match &p.what {
                 What::Start => start_from.unwrap_or(p.from),
                 What::Widget(i) => places.iter().find(|x| x.0 == *i).map(|x| x.1).unwrap_or(p.from),
-                What::Weather | What::Quick(_) | What::Home => status_spot(&p.what).unwrap_or(p.from),
+                What::Weather | What::Quick(_) | What::Home | What::Tray => status_spot(&p.what).unwrap_or(p.from),
                 _ => p.from,
             }
         };

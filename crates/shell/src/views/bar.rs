@@ -256,6 +256,12 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                     f.text(&degrees(st, w.temp), 13.0, 600, c.text);
                 });
             }
+            let tray_count = crate::views::quick::tray_icons(st).len();
+            let tray_detail =
+                if tray_count == 0 { tr("No hidden icons").to_string() } else { plural(tray_count as u64, "hidden icon", "hidden icons", ["ukryta ikona", "ukryte ikony", "ukrytych ikon"]) };
+            chunk(f, tr("Show hidden icons"), tray_detail, Act::Toggle(What::Tray), &mut |f| {
+                f.icon(if st.tray_open { g::DOWN } else { g::UP }, 12.0, if st.tray_open { c.accent } else { c.dim });
+            });
             let wifi_detail = if st.net.name.is_empty() { tr("Not connected").to_string() } else { st.net.name.clone() };
             chunk(f, "Wi-Fi", wifi_detail, Act::Toggle(What::Quick(Quick::Wifi)), &mut |f| {
                 if !st.in_use.microphone.is_empty() {

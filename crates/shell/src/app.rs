@@ -1475,7 +1475,7 @@ impl App {
         });
         let island = match &what {
             What::Widget(i) => *i,
-            What::Weather | What::Quick(_) | What::Home => Island::Status,
+            What::Weather | What::Quick(_) | What::Home | What::Tray => Island::Status,
             What::Windows(_) | What::Start => Island::Apps,
             _ => Island::Pill,
         };
@@ -1487,6 +1487,11 @@ impl App {
         let fresh = self.panel() != Some(&what);
         let was = std::mem::take(&mut self.soft);
         self.shown.panel = Some(Panel { what: what.clone(), monitor, from: from.unwrap_or(rect(0.0, 0.0, 0.0, 0.0)) });
+        let tray_now = matches!(what, What::Tray);
+        if self.st.tray_open != tray_now {
+            self.st.tray_open = tray_now;
+            self.dirty |= topic::TRAY;
+        }
         self.passing = None;
         self.shown.tip = None;
         self.st.monitor = monitor;
@@ -1511,6 +1516,10 @@ impl App {
     /// Open by pointing: no keyboard, and it leaves with the pointer.
     pub fn open_soft(&mut self, what: What, monitor: isize, from: Rect) {
         self.shown.panel = Some(Panel { what, monitor, from });
+        if self.st.tray_open {
+            self.st.tray_open = false;
+            self.dirty |= topic::TRAY;
+        }
         self.shown.tip = None;
         self.soft = true;
         self.dirty |= topic::VIEW;
@@ -1577,6 +1586,10 @@ impl App {
         self.close_menu();
         self.shown.tip = None;
         let Some(p) = self.shown.panel.take() else { return };
+        if self.st.tray_open {
+            self.st.tray_open = false;
+            self.dirty |= topic::TRAY;
+        }
         self.commit_field();
         self.set_field(None);
         self.forget_password();

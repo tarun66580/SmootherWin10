@@ -10,9 +10,72 @@ use std::rc::Rc;
 const W: f32 = 384.0;
 const PAD: f32 = 16.0;
 const TRAY_COLS: usize = 8;
+const OVERFLOW_PAD: f32 = 14.0;
+const OVERFLOW_CELL: f32 = 44.0;
+const OVERFLOW_COLS: usize = 4;
 
-fn tray(st: &State) -> Vec<usize> {
+pub fn tray_icons(st: &State) -> Vec<usize> {
     st.tray.iter().enumerate().filter(|(_, i)| !i.hidden && !i.of_windows() && i.image.is_some()).map(|(i, _)| i).collect()
+}
+fn tray(st: &State) -> Vec<usize> {
+    tray_icons(st)
+}
+
+pub fn tray_size(st: &State, ctx: Ctx) -> (f32, f32) {
+    let icons = tray_icons(st);
+    if icons.is_empty() {
+        return (196.0, 76.0);
+    }
+    let cols = icons.len().clamp(2, OVERFLOW_COLS);
+    let rows = icons.len().div_ceil(cols);
+    let w = (OVERFLOW_PAD * 2.0 + cols as f32 * OVERFLOW_CELL).max(164.0);
+    let h = OVERFLOW_PAD * 2.0 + 24.0 + rows as f32 * OVERFLOW_CELL;
+    (w, h.min(ctx.h - 24.0))
+}
+
+pub fn tray_draw(ui: &mut Ui) {
+    let (st, c) = (ui.st, ui.c);
+    let icons = tray_icons(st);
+    let mut a = ui.p.area().inset(OVERFLOW_PAD, OVERFLOW_PAD);
+    if icons.is_empty() {
+        ui.center(tr("No hidden icons"), a, 12.5, 400, c.dim);
+        return;
+    }
+    ui.text(tr("Hidden icons"), a.cut_top(20.0).inset(4.0, 0.0), 12.0, 600, c.dim);
+    a.cut_top(4.0);
+    let cols = icons.len().clamp(2, OVERFLOW_COLS);
+    let rows = icons.len().div_ceil(cols);
+    let body_h = rows as f32 * OVERFLOW_CELL;
+    if body_h > a.h + 1.0 {
+        ui.out.body = Some((a, body_h));
+    } else {
+        tray_grid(ui, a, &icons, cols);
+    }
+}
+
+pub fn tray_body(ui: &mut Ui) {
+    let icons = tray_icons(ui.st);
+    if icons.is_empty() {
+        return;
+    }
+    let cols = icons.len().clamp(2, OVERFLOW_COLS);
+    tray_grid(ui, ui.p.area(), &icons, cols);
+}
+
+fn tray_grid(ui: &mut Ui, mut a: Rect, icons: &[usize], cols: usize) {
+    let st = ui.st;
+    for row in icons.chunks(cols) {
+        let line = a.cut_top(OVERFLOW_CELL);
+        for (idx, r) in row.iter().zip(line.columns(cols, 0.0)) {
+            let t = &st.tray[*idx];
+            let q = r.center(38.0, 38.0);
+            let tip = if t.tip.is_empty() { tr("App in the background").to_string() } else { t.tip.replace(['\r', '\n'], " ") };
+            let s = ui.spot(q, &tip, 11.0, Act::Tray(*idx));
+            s.alt = Act::TrayMenu(*idx);
+            s.tip = Some(tip);
+            ui.picture(&IconRef::File(format!("tray:{idx}")), q.center(20.0, 20.0));
+        }
+    }
 }
 fn brightness(st: &State, ctx: Ctx) -> Option<&smooth_platform::power::Screen> {
     st.screens.iter().find(|s| s.monitor == ctx.monitor).or(st.screens.first())

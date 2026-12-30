@@ -517,3 +517,6 @@ Up to date = Aktualna
 Check for updates = Sprawdź aktualizacje
 Check now = Sprawdź teraz
 GitHub releases only — no telemetry or tracking leaves this device = Tylko wydania z GitHuba — żadna telemetria ani śledzenie nie opuszcza urządzenia
+Show hidden icons = Pokaż ukryte ikony
+Hidden icons = Ukryte ikony
+No hidden icons = Brak ukrytych ikon
