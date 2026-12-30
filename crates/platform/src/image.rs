@@ -176,7 +176,19 @@ fn premultiply(p: &mut Pixels) {
     }
 }
 pub fn from_hicon(icon: HICON) -> Option<Pixels> {
+    if icon.is_invalid() {
+        return None;
+    }
     unsafe {
+        if let Ok(f) = wic() {
+            if let Ok(bmp) = f.CreateBitmapFromHICON(icon) {
+                if let Ok(src) = bmp.cast::<IWICBitmapSource>() {
+                    if let Ok(p) = copy_out(&f, &src, 0) {
+                        return Some(p);
+                    }
+                }
+            }
+        }
         let mut i = ICONINFO::default();
         GetIconInfo(icon, &mut i).ok()?;
         let color = (!i.hbmColor.is_invalid()).then(|| from_hbitmap(i.hbmColor)).flatten();

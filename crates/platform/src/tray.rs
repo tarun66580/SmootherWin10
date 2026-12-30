@@ -8,6 +8,7 @@ use std::collections::HashSet;
 use std::sync::atomic::{AtomicIsize, Ordering::Relaxed};
 use windows::core::*;
 use windows::Win32::Foundation::*;
+use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::Diagnostics::Debug::ReadProcessMemory;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -398,6 +399,7 @@ pub fn start(post: Post<Event>) {
         return;
     }
     crate::util::thread("tray", move || unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let Ok(hi) = GetModuleHandleW(None) else { return };
         let wc = WNDCLASSW { lpfnWndProc: Some(proc), hInstance: hi.into(), lpszClassName: w!("Shell_TrayWnd"), ..Default::default() };
         RegisterClassW(&wc);
