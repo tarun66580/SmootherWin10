@@ -199,6 +199,19 @@ fn explorer_toolbars() -> Vec<HWND> {
     out
 }
 
+fn is_windows_tray_owner(owner: isize) -> bool {
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(hwnd(owner), Some(&mut pid)) };
+    let is_explorer = crate::util::process_path(pid).is_some_and(|p| p.to_lowercase().ends_with("\\explorer.exe"));
+    if !is_explorer {
+        return false;
+    }
+    let mut cls = [0u16; 64];
+    let len = unsafe { GetClassNameW(hwnd(owner), &mut cls) } as usize;
+    let name = String::from_utf16_lossy(&cls[..len]);
+    matches!(name.as_str(), "SystemTray_Main" | "Shell_TrayWnd" | "TrayNotifyWnd")
+}
+
 fn read_toolbar(tb: HWND) -> Vec<Icon> {
     let mut out = vec![];
     unsafe {
@@ -260,7 +273,8 @@ fn read_toolbar(tb: HWND) -> Vec<Icon> {
             }
             let img = (hicon != 0).then(|| image::from_hicon(HICON(hicon as _))).flatten().map(std::sync::Arc::new);
             let hidden = (fs_state as u32 & TBSTATE_HIDDEN) != 0;
-            out.push(Icon { hwnd: owner, uid, guid: 0, tip, image: img, hidden, callback, version: 0 });
+            let guid = if is_windows_tray_owner(owner) { 0x7820_AE73 } else { 0 };
+            out.push(Icon { hwnd: owner, uid, guid, tip, image: img, hidden, callback, version: 0 });
         }
     }
     out
